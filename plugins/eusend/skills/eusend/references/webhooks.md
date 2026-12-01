@@ -30,6 +30,7 @@ webhook at an internal host won't work even if DNS changes later.
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
 | `email.sent`       | Accepted and in transit. Adds `provider_message_id`                                                                       |
 | `email.delivered`  | Receiving server confirmed delivery. Adds `recipients`                                                                    |
+| `email.delivery_delayed` | Delayed (receiving server deferred it, or delivery is paced); still retrying. Fires once per email. Adds `smtp_code`, `diagnostic`, `recipients` |
 | `email.bounced`    | Hard bounce; the address was auto-suppressed. Adds `bounce_type`, `diagnostic`, `smtp_code` or `dsn_status`, `recipients` |
 | `email.complained` | Marked as spam; auto-suppressed. Adds `recipients`                                                                        |
 | `email.opened`     | Opened — requires `track_opens`. Fires once per email                                                                     |
@@ -37,8 +38,11 @@ webhook at an internal host won't work even if DNS changes later.
 | `email.failed`     | Will not be delivered, and no recipient server rejected it — abandoned after retries or never queued. Adds `reason`       |
 | `email.suppressed` | Recipients on the suppression list were dropped and not sent to. Adds `recipients`                                        |
 | `email.received`   | Mail arrived at a receiving address. Metadata only; see [receiving.md](receiving.md)                                      |
+| `contact.unsubscribed` | Contact left the list (`topic_id: null`) or one topic via the unsubscribe page. Adds `contact_id`, `audience_id`, `email`, `topic_id`. No `email_id` |
+| `account.reputation_changed` | Account moved between `healthy`, `limited` and `paused`. Adds `state`, `previous_state`, `reason`. No `email_id` |
 
-Soft/transient failures are retried internally and never fire `email.bounced`.
+Soft/transient failures are retried internally and never fire `email.bounced`; the first one
+fires `email.delivery_delayed`.
 
 ## Payload
 
