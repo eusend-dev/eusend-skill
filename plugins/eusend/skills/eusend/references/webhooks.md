@@ -31,7 +31,7 @@ webhook at an internal host won't work even if DNS changes later.
 | `email.sent`       | Accepted and in transit. Adds `provider_message_id`                                                                       |
 | `email.delivered`  | Receiving server confirmed delivery. Adds `recipients`                                                                    |
 | `email.delivery_delayed` | Delayed (receiving server deferred it, or delivery is paced); still retrying. Fires once per email. Adds `smtp_code`, `diagnostic`, `recipients` |
-| `email.bounced`    | Hard bounce; the address was auto-suppressed. Adds `bounce_type`, `diagnostic`, `smtp_code` or `dsn_status`, `recipients` |
+| `email.bounced`    | Hard bounce; suppressed only when about the address. Adds `bounce_type`, `diagnostic`, `smtp_code` or `dsn_status`, `recipients`, `counts_toward_reputation` |
 | `email.complained` | Marked as spam; auto-suppressed. Adds `recipients`                                                                        |
 | `email.opened`     | Opened — requires `track_opens`. Fires once per email                                                                     |
 | `email.clicked`    | Tracked link clicked — requires `track_clicks`. Adds `link_id`, `url`                                                     |
@@ -213,6 +213,7 @@ if (event.type === 'email.bounced' && event.tags.category === 'password_reset') 
   "smtp_code": 554,
   "diagnostic": "Your access to this mail system has been rejected due to poor reputation…",
   "recipients": ["alice@example.com"],
+  "counts_toward_reputation": false,
   "tags": {},
   "timestamp": "2026-05-20T10:00:03.000Z"
 }
@@ -225,9 +226,11 @@ reputation block.
 - `smtp_code` — numeric reply code. Absent when the bounce arrived asynchronously as a DSN.
 - `dsn_status` — dotted status (`5.1.1`), present only on async DSN bounces, in place of `smtp_code`.
 - `diagnostic` — the remote server's reason, trimmed to 500 chars, with eusend's sending IPs shown as `[sending IP]`. Absent if none was sent.
+- `counts_toward_reputation` — `true` when the rejection was about the address: it counts toward the bounce rate and the address was suppressed. `false` when it was about the sending side or temporary (blocked IP, failed authentication, blocklisted link, full mailbox): not suppressed, nothing to clean from the list.
 
 **Branch on `bounce_type` or `smtp_code`. Never match on `diagnostic`** — wording varies by
 provider and changes without notice. Treat it as text for humans and logs.
 
-The address is suppressed automatically on a hard bounce; there is nothing to do to stop
-sending to it.
+When `counts_toward_reputation` is `true` the address is suppressed automatically; there is
+nothing to do to stop sending to it. When it is `false` the address stays sendable — fix the
+cause in `diagnostic` (or wait it out) rather than removing the address from the list.
