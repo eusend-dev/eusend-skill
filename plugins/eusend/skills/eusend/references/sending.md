@@ -99,6 +99,10 @@ queues nothing; the first send returns `201`. Derive the key from a domain objec
 random UUID generated at call time — a UUID minted per attempt makes every retry a new send,
 which defeats the point.
 
+Without a key, the SDKs generate one per `send` call and reuse it across their own automatic
+retries, so those never double-send. Your code calling `send` again is a new call with a new
+key — that is the case a domain-derived key covers.
+
 ## Attachments
 
 Each item needs `filename` plus exactly one of:

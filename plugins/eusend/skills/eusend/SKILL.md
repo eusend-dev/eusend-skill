@@ -117,6 +117,12 @@ await client.emails.send(payload, { idempotencyKey: `order-confirmation-${orderI
 A duplicate key returns `200` with the original email ID and queues nothing. The first
 send returns `201`.
 
+The SDKs already retry a send by themselves (up to twice: `RATE_LIMITED` after its
+`Retry-After`, network failures and `5xx`) under a key they generate per call. That covers
+their retries, not yours: when your code calls `send` again — a job retry, a redeploy —
+only a key derived from your domain object keeps it the same send. Don't wrap the SDK in a
+second retry loop for `RATE_LIMITED`; it has already waited.
+
 **Verify webhook signatures against the raw body.** Parsing JSON first and
 re-serializing it produces a different byte string and the signature will never match.
 The scheme is HMAC-SHA256 with the secret used as-is (not Svix's `whsec_` format); compare in constant time, and check length
@@ -169,7 +175,7 @@ as one large batch. Repeat mail to the same people does not add to the count.
 
 | Code                       | Status | Note                             |
 | -------------------------- | ------ | -------------------------------- |
-| `RATE_LIMITED`             | 429    | Short backoff; the window is 10s |
+| `RATE_LIMITED`             | 429    | Wait `Retry-After` seconds; the SDKs do it already |
 | `SERVICE_PAUSED`           | 503    | Platform-wide pause, transient   |
 | `ATTACHMENT_STORAGE_ERROR` | 503    | The send did not happen          |
 | `INTERNAL_ERROR`           | 500    |                                  |

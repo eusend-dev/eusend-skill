@@ -18,7 +18,7 @@ Reading the code: `error.name` (Node SDK), `e.code` (Python), `apiErr.Code` (Go)
 | `VALIDATION_ERROR`         | 400    | Body failed validation                                            | Read the message; fix the payload                          |
 | `BAD_REQUEST`              | 400    | Malformed request                                                 | Fix the payload                                            |
 | `CONFLICT`                 | 409    | Resource exists, or a scheduled email already started sending     | Never retry                                                |
-| `RATE_LIMITED`             | 429    | >100 requests / 10s per org                                       | Back off ~seconds, retry                                   |
+| `RATE_LIMITED`             | 429    | >100 requests / 10s per org                                       | Wait `Retry-After` seconds, retry (the SDKs do this)       |
 | `DAILY_LIMIT_EXCEEDED`     | 429    | Daily recipient ceiling hit                                       | Retry after midnight UTC                                   |
 | `MONTHLY_LIMIT_EXCEEDED`   | 429    | Monthly quota, or the metered-billing ceiling above it            | Retry next month, raise your volume, or enable metered billing |
 | `PLAN_LIMIT_EXCEEDED`      | 403    | Not allowed on this plan (domain limit, 100k manual suppressions) | Upgrade. Never retry                                       |
@@ -56,6 +56,16 @@ burns rate limit.
 Always pair a retry with an `Idempotency-Key`. A retry after a timeout — where the send may
 well have succeeded before the connection dropped — is exactly the case that double-sends
 without one.
+
+The official SDKs apply this policy themselves, up to twice by default (`maxRetries` in Node,
+`Client.MaxRetries` in Go, `eusend.max_retries` in Python; 0 turns it off): `RATE_LIMITED`
+after `Retry-After`, network failures and `5xx` on reads and on sends, never the quota codes.
+Sends carry a key the SDK generates per call. A `429` still reaching your code means the
+retries ran out or `Retry-After` was over 60 seconds.
+
+Every authenticated response carries `RateLimit-Limit`, `RateLimit-Remaining`,
+`RateLimit-Reset` and `RateLimit-Policy`, so a high-volume sender can pace itself before
+hitting a `429`.
 
 ## The four codes people misread
 
