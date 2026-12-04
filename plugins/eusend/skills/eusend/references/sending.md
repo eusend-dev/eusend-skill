@@ -104,7 +104,10 @@ which defeats the point.
 Each item needs `filename` plus exactly one of:
 
 - `content` — base64-encoded bytes (Node also accepts `Uint8Array`)
-- `path` — a public URL fetched at send time
+- `path` — a public URL fetched at send time. A message's `path` files must finish
+  downloading within 15 seconds in total, or the send is refused with a 422
+  `VALIDATION_ERROR` naming the timeout — host large files somewhere fast, or send them as
+  `content`
 
 Optional: `content_type` (inferred from the filename or fetched response), and `content_id`
 to embed inline and reference from HTML as `<img src="cid:logo">`.
