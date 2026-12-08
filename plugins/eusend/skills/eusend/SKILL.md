@@ -232,14 +232,27 @@ Official docs: <https://eusend.dev/docs>.
 ## Operating an account with the MCP server
 
 The eusend MCP server exposes the API as tools — sending,
-listing emails, adding domains, managing audiences and broadcasts, reading suppressions,
-the account's sending reputation, and received mail.
+listing emails, adding domains, managing audiences, contacts and broadcasts, templates,
+webhooks, reading suppressions, the account's sending reputation, and received mail.
 The Claude Code plugin bundles it; the server in turn serves this skill to any MCP client
 that supports skills. Run locally, it needs `EUSEND_API_KEY` in the environment. Set
 `EUSEND_FROM` to pin a default sender so a send never has to guess an address.
 
+Habits that keep tool use safe:
+
+- **Before writing an email from scratch, call `list_templates`.** To send one, pass
+  `templateId` and `variables` to `send_email`, and check the output with
+  `preview_template` first — it renders without sending.
+- **Retry a `send_email` that timed out with the same `idempotencyKey`**, never without
+  one. Pick a stable key (an order id, a user id plus purpose) on the first call.
+- **`update_contact` replaces all custom properties.** Read the contact with `get_contact`
+  and send the full set back. It cannot change whether someone is subscribed.
+- **"My webhook isn't firing":** `get_webhook` shows recent deliveries and the status code
+  the endpoint returned; `test_webhook` sends a signed test event to it.
+
 Destructive operations are deliberately absent: no deleting domains, audiences, contacts,
-or keys, no turning off receiving, and no un-suppressing. Broadcasts are two steps — `create_broadcast` only drafts,
+templates, webhooks or keys, no editing templates, no creating webhooks or reading their
+secrets, no turning off receiving, and no un-suppressing. Broadcasts are two steps — `create_broadcast` only drafts,
 `send_broadcast` is a separate call — so a bulk send is never one accidental tool call.
 In clients that support form elicitation, `send_broadcast` and `cancel_broadcast` also ask
 the user directly before acting; elsewhere, confirm with the user yourself first.
