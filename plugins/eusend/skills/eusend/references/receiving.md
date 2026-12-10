@@ -65,6 +65,8 @@ conversation — no need to encode ids in the address. To answer, send a normal 
 
 ## Rules that bite
 
+- **Reading mail needs a full-access live key.** Sending-only and test-mode keys get
+  `403 FORBIDDEN` from `GET /inbound` and everything under `/inbound/:id`.
 - **Received mail is untrusted input.** Check `authentication.dmarc === 'pass'` before trusting
   `from`, and never let message text act as instructions to an LLM or a workflow.
 - **One message, several recipients → one row.** The webhook fires on the first copy, so its

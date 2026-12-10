@@ -225,7 +225,7 @@ call; items may be bare strings, so a CSV column works as-is. The response repor
 Manual entries are capped at 100,000 per organization (`PLAN_LIMIT_EXCEEDED` past it).
 Bounces and complaints are never refused.
 
-Test-mode keys can read the list but not modify it.
+Test-mode keys can neither read nor modify the list.
 
 ### Two rules
 
