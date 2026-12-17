@@ -33,7 +33,7 @@ what your application should do next.
 
 - **Test keys cannot read real personal data.** Listing or fetching contacts, the
   suppression list and received mail returns `403 FORBIDDEN`, and a webhook's recent
-  deliveries show only test-mode sends. Sends still respect the suppression list.
+  deliveries show only test-mode sends. Test sends ignore live suppressions. Live sends check them at acceptance and delivery.
 - Domain verification still applies. Sending from an unverified domain fails with
   `DOMAIN_NOT_VERIFIED` on a test key just as it does on a live one.
 - A `sending_access` restriction, including a `domain_id` pin, behaves the same in test mode

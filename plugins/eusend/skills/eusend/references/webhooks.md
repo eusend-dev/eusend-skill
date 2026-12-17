@@ -1,10 +1,12 @@
 # Webhooks
 
-Real-time HTTP POSTs when an email's state changes. Failed deliveries are retried with
+Real-time HTTPS POSTs when an email's state changes. Failed deliveries are retried with
 exponential backoff for about four hours (10 attempts). Your endpoint must return `2xx` **directly** — a `3xx` redirect is
 not followed and counts as a failure.
 
 ## Subscribe
+
+Use an HTTPS URL without embedded credentials. Test credentials see only the endpoint origin.
 
 ```ts
 const { data } = await client.webhooks.create({
