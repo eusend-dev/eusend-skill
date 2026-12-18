@@ -88,18 +88,18 @@ measurable spam signal.
 
 These are the mistakes that actually reach production. Check each one.
 
-**`from` must be on a verified domain.** Anything else fails with `DOMAIN_NOT_VERIFIED`
-(403). No retry will fix it. To send before DNS is ready, use
+**Verify your own domain for live sends.** Test keys skip sender verification
+but still enforce domain restrictions on the key. To send before DNS is ready, use
 `onboarding@sandbox.eusend.dev` — a shared sandbox that delivers **only to the account
 emails of the workspace's own team members** (anyone else is refused with
-`DOMAIN_NOT_VERIFIED`), capped per day. It is for trying the API, not for staging.
+`DOMAIN_NOT_VERIFIED`), with daily and burst limits. It is for trying the API, not for staging.
 
 **Do not add an SPF record to the root domain.** eusend authenticates with DKIM, and its
 mail carries its own bounce domain, so `include:_spf.eusend.dev` on `acme.com` authorises
 nothing. It also breaks things: a domain may publish only **one** SPF record, so adding a
 second makes SPF fail for every other service sending from that domain — including the
 company's own Google Workspace or Microsoft 365 mail. If an SPF record already exists,
-leave it alone. Optional `send.` subdomain records give SPF alignment safely; see
+leave it alone. Optional `send.` records support relaxed SPF alignment. See
 [references/domains-dns.md](references/domains-dns.md).
 
 **Over SMTP, the username is the literal string `eusend`.** Not an email address, not the
@@ -114,14 +114,12 @@ on its own. Derive the key from your domain object so a retry is genuinely the s
 await client.emails.send(payload, { idempotencyKey: `order-confirmation-${orderId}` })
 ```
 
-A duplicate key returns `200` with the original email ID and queues nothing. The first
-send returns `201`.
+The initial accepted send returns `201`. While its email record exists, a retry with
+the same key returns `200` and the original ID. Once log retention removes that row
+(typically 30 or 90 days), the same key can send again.
 
-The SDKs already retry a send by themselves (up to twice: `RATE_LIMITED` after its
-`Retry-After`, network failures and `5xx`) under a key they generate per call. That covers
-their retries, not yours: when your code calls `send` again — a job retry, a redeploy —
-only a key derived from your domain object keeps it the same send. Don't wrap the SDK in a
-second retry loop for `RATE_LIMITED`; it has already waited.
+With automatic retries enabled, the SDKs supply a key per send call if you omit it.
+Provide a stable key for retries across calls or if you disable automatic retries.
 
 **Verify webhook signatures against the raw body.** Parsing JSON first and
 re-serializing it produces a different byte string and the signature will never match.
@@ -135,12 +133,11 @@ Max 10 tags per message. Tag the _kind_ of mail (`category: password_reset`) and
 identifiers in your own system; a high-cardinality tag makes a filter that matches one
 email, which the email ID already does better.
 
-**Batch sends fail per item.** `POST /emails/batch` returns `200`/`201` overall with one
-result per input, in order. Each is either `{ id }` or `{ error, code }` — a rejected item
-does not fail the batch. Iterate the results; don't assume success from the status code.
-Batch does **not** support `attachments` or `scheduled_at`; send those individually. It
-does honour `Idempotency-Key`, applied per item by position, so a retry must keep the same
-items in the same order.
+**Check the batch status and every item.** Validation and quota checks can reject
+the entire request. A successful `POST /emails/batch` returns one `{ id }` or
+`{ error, code }` per input. Send attachments and scheduled emails individually.
+Retry the entire unchanged array in the same order with its original key. Use a
+new key for a subset of confirmed failures because the key includes each item’s position.
 
 **Unsubscribed ≠ suppressed.** Unsubscribing removes a contact from broadcasts to that
 audience. It does **not** stop transactional mail from `POST /emails`. If a user opts out
@@ -161,8 +158,9 @@ its first 24 hours and ramps over ~7 days. A brand-new account cannot send at fu
 day one — build the backoff in rather than discovering it at launch.
 
 **List sending is reviewed.** Until an account is reviewed, list-shaped sending reaches 500
-recipients; the remainder is held (`LIST_SEND_HELD` / `BROADCAST_HELD`). Retrying does not
-clear it. "List-shaped" means 500+ different recipients within an hour, counted across
+recipients. Held broadcasts resume on approval. A `LIST_SEND_HELD` API message or
+batch item was never queued, so save it for resubmission after approval.
+"List-shaped" means 500+ different recipients within an hour, counted across
 `POST /emails` and `POST /emails/batch` together, so a loop of single sends counts the same
 as one large batch. Repeat mail to the same people does not add to the count.
 
@@ -186,7 +184,7 @@ as one large batch. Repeat mail to the same people does not add to the count.
 **Never retry — fix the request or the account instead:**
 `VALIDATION_ERROR`, `BAD_REQUEST`, `PAYLOAD_TOO_LARGE`, `UNAUTHORIZED`, `FORBIDDEN`,
 `NOT_FOUND`, `CONFLICT`, `DOMAIN_NOT_VERIFIED`, `ALL_SUPPRESSED`, `PLAN_LIMIT_EXCEEDED`,
-`SENDING_SUSPENDED`, `LIST_SEND_HELD`, `BROADCAST_HELD`.
+`SENDING_SUSPENDED`, `BROADCAST_HELD`.
 
 `ALL_SUPPRESSED` (422) means every recipient is on the suppression list. That is the
 system working — treat it as a terminal outcome for that send, not an error to escalate.

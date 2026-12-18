@@ -7,7 +7,7 @@ user-facing action on it.
 
 | Field (API / Node)             | Notes                                                                                                          |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `from`                         | Required. Bare address or `"Acme <hello@acme.com>"`. Must be a verified domain                                 |
+| `from`                         | Required. Bare address or `"Acme <hello@acme.com>"`. Verify your domain for live sends                                 |
 | `to`                           | Required. String or array, max 50                                                                              |
 | `cc` / `bcc`                   | Max 50 each                                                                                                    |
 | `reply_to` / `replyTo`         | String or array, max 50                                                                                        |
@@ -30,6 +30,9 @@ The API is snake_case. The Node SDK is camelCase; Python takes snake_case dicts;
 Go-cased struct fields (`ReplyTo`, `TemplateId`, `ScheduledAt`).
 
 ## The three SDKs, same send
+
+Use a test key for `example.com` addresses. For live sends, use a verified sender
+and replace placeholders with real inboxes you control.
 
 ```ts
 // Node
@@ -94,14 +97,12 @@ await client.emails.send(payload, { idempotencyKey: `receipt-${orderId}` })
 -H "Idempotency-Key: receipt-1234"
 ```
 
-Any unique string up to 255 chars. A duplicate returns `200` with the original email ID and
-queues nothing; the first send returns `201`. Derive the key from a domain object, not a
-random UUID generated at call time — a UUID minted per attempt makes every retry a new send,
-which defeats the point.
+Use a stable key of up to 255 characters for the same payload. The initial accepted send
+returns `201`. A duplicate returns `200` with the original ID while the email record exists.
+After log cleanup (normally 30 or 90 days), reusing that key can send again.
 
-Without a key, the SDKs generate one per `send` call and reuse it across their own automatic
-retries, so those never double-send. Your code calling `send` again is a new call with a new
-key — that is the case a domain-derived key covers.
+With retries enabled, the SDKs generate a key per call when you omit it. Pass your
+own when you disable automatic retries or your code might retry across calls.
 
 ## Attachments
 
@@ -137,7 +138,7 @@ const { data } = await client.emails.send({
   scheduledAt: 'tomorrow at 9am', // or an ISO string, or a Date
 })
 
-await client.emails.update(data.id, { scheduledAt: '2026-07-04T09:00:00Z' }) // reschedule
+await client.emails.update(data.id, { scheduledAt: 'in 2 days' }) // reschedule
 await client.emails.cancel(data.id) // cancel; quota is refunded
 ```
 
@@ -145,7 +146,7 @@ Natural language is parsed server-side, and relative phrasings resolve in **UTC*
 is not the user's local morning. Pass an explicit ISO timestamp when the exact moment
 matters.
 
-Max 30 days out. All checks — domain verification, suppression, daily and monthly limits —
+Max 30 days out. For live sends, checks — domain verification, suppression, daily and monthly limits —
 run at schedule time, and the send is debited from the monthly quota immediately (cancelling
 refunds it). Recipients suppressed between scheduling and send time are still dropped.
 
@@ -155,7 +156,10 @@ per-email; the batch endpoint doesn't support it, and campaigns use broadcasts i
 ## Batch
 
 ```ts
-const { data } = await client.batch.send([/* up to 100 messages */])
+const { data, error } = await client.batch.send(messages, {
+  idempotencyKey: `digest-${runId}`,
+})
+if (error) throw new Error(error.message)
 
 data.data.forEach((result, i) => {
   if ('error' in result) {
@@ -166,19 +170,13 @@ data.data.forEach((result, i) => {
 })
 ```
 
-The batch endpoint honours `Idempotency-Key` too, applied per item by position — so a retry
-must send the same items in the same order:
+A schema or quota error can reject the whole batch. On success inspect each result,
+including on `201`. Use the original key only with the entire unchanged batch in
+the original order. A subset of confirmed failures needs a new key because keys
+depend on position.
 
-```ts
-await client.batch.send(messages, { idempotencyKey: `digest-${runId}` })
-```
-
-One result per input, in the same order — `data[i]` describes `emails[i]`. A queued item has
-`id`; a rejected one has `error` and `code`. **Failed items never fail the batch**, so a
-`201` status tells you nothing about individual messages. Retry only the failures.
-
-Same schema as a single send, except no `attachments` and no `scheduled_at`. Every message
-counts toward daily and monthly quotas — a batch of 50 uses 50.
+Batch accepts up to 100 messages and excludes `attachments` and `scheduled_at`.
+The monthly quota counts accepted live messages. The daily ceiling counts recipients.
 
 ## Templates
 

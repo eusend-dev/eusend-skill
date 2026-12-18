@@ -1,6 +1,6 @@
 # Domains and DNS
 
-A sending domain must be verified before `from` may use it. Unverified senders fail with
+For live sends from your own domain, verify it first. An unverified sender fails with
 `DOMAIN_NOT_VERIFIED` (403).
 
 ## Add a domain
@@ -39,7 +39,7 @@ Rest of the surface: `client.domains.list()`, `.get(id)`, `.delete(id)`.
 | ----- | ---------------------------- | -------------------------------- |
 | `TXT` | `eusend._domainkey.acme.com` | `v=DKIM1; k=rsa; p=<public key>` |
 
-This is what authenticates your mail. Nothing sends without it.
+This lets receivers verify the DKIM signature for your domain.
 
 ### SPF — do NOT add one to the root domain
 
@@ -53,7 +53,7 @@ Worse, a domain may publish only **one** SPF record. A second one makes SPF fail
 _every_ service sending from that domain, including the company's own Google Workspace or
 Microsoft 365 mail. If an SPF record already exists, leave it exactly as it is.
 
-DMARC passes on DKIM alignment alone, so nothing is missing.
+A passing, aligned DKIM signature is sufficient for DMARC.
 
 ### DMARC — recommended
 
@@ -61,13 +61,9 @@ DMARC passes on DKIM alignment alone, so nothing is missing.
 | ----- | ----------------- | --------------------------------------------- |
 | `TXT` | `_dmarc.acme.com` | `v=DMARC1; p=none; rua=mailto:dmarc@acme.com` |
 
-Start at `p=none` — it only collects reports and changes nothing about delivery. Move to
-`p=quarantine`, then `p=reject`, once aggregate reports confirm legitimate mail is
-authenticating. Every service sending on the domain's behalf must authenticate before
-`p=reject`, or their mail starts bouncing.
-
-`rua` must be an address someone actually controls; receiving servers send daily XML
-digests there.
+Start with `p=none` for monitoring. Confirm each legitimate service passes DKIM or
+SPF with alignment to the visible From domain before requesting quarantine or rejection.
+Receivers decide how to handle messages. Use a real inbox for `rua` aggregate reports.
 
 ### Return-Path records — optional, both or neither
 
@@ -76,27 +72,25 @@ digests there.
 | `TXT` | `send.acme.com` | `v=spf1 include:_spf.eusend.dev ~all` | —        |
 | `MX`  | `send.acme.com` | `feedback.eusend.dev`                 | `10`     |
 
-Publishing **both** switches outbound mail to a bounce address on the customer's own
-domain. SPF then passes _and_ aligns, so DMARC passes on two mechanisms instead of one,
-and delayed bounces return per-domain so failed addresses are suppressed automatically.
+Publishing **both** lets eusend switch to a bounce address on `send.acme.com`.
+This aligns with `acme.com` under relaxed SPF alignment. Strict alignment (`aspf=s`)
+requires an exact match. Aligned DKIM can still satisfy DMARC.
 
 This SPF record is safe precisely because it sits on the `send.` subdomain, which has no
 mail of its own and cannot collide with the root domain's SPF.
 
-Detection is automatic — publish them and alignment switches on at the next verification.
-No dashboard action.
+The bounce domain switches automatically after successful verification.
 
 ## The sandbox sender
 
 No DNS access yet? `onboarding@sandbox.eusend.dev` sends without any domain setup — but it
 delivers **only to the account emails of the workspace's team members** — anyone else is
-refused with `DOMAIN_NOT_VERIFIED` (403) — and is capped per day. It
+refused with `DOMAIN_NOT_VERIFIED` (403). Daily and burst limits apply. It
 exists to try the API. It is not a staging environment, and a `sending_access` key pinned
 to a `domain_id` cannot use it.
 
 ## DMARCbis
 
-DMARC became a full IETF standard in May 2026 (RFC 9989–9991, replacing RFC 7489). The
-record eusend generates uses only long-stable tags and is DMARCbis-compatible; nothing
-already published breaks. Some tags were deprecated — check
-<https://eusend.dev/docs/domains/dmarc> before hand-writing a record with unusual tags.
+[RFC 9989](https://datatracker.ietf.org/doc/rfc9989/) is an IETF Proposed Standard.
+With `t=y`, `reject` steps down to `quarantine` and `quarantine` to `none`.
+See [DMARC](https://eusend.dev/docs/domains/dmarc) before testing enforcement.

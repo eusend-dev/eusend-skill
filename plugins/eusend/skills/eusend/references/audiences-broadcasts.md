@@ -26,11 +26,11 @@ await client.audiences.batchCreateContacts(audience.id, {
 
 await client.audiences.listContacts(audience.id, { subscribed: true, search: 'gmail.com' })
 await client.audiences.updateContact(audience.id, contactId, { unsubscribed: true })
-await client.audiences.deleteContact(audience.id, contactId)
+// Optional cleanup after the examples: await client.audiences.deleteContact(audience.id, contactId)
 await client.audiences.list()
 await client.audiences.get(audience.id) // { id, name, createdAt, updatedAt, contactCount }
 await client.audiences.update(audience.id, { name: 'Product updates' })
-await client.audiences.delete(audience.id)
+// Optional cleanup after the examples: await client.audiences.delete(audience.id)
 ```
 
 `createContact` upserts, so re-importing a list doesn't duplicate anyone. It also
@@ -84,7 +84,7 @@ await client.topics.list() // what topics exist — read before scoping a broadc
 await client.topics.subscribe(topic.id, contactId, true)
 await client.topics.clearSubscription(topic.id, contactId) // back to the default
 await client.topics.update(topic.id, { visibility: 'private' })
-await client.topics.delete(topic.id)
+// Keep the topic for the broadcast below. Deleting it widens drafts to the full audience.
 ```
 
 `default_subscription` decides what a contact who never chose receives:
@@ -123,22 +123,21 @@ const { data } = await client.broadcasts.create({
   // or: react: <MayNewsletter />   or: templateId: '…'
 })
 
-// Check the rendering first — goes only to your own verified addresses, leaves the
-// broadcast a draft, and works on the free plan.
+// Send a real preview to a team member or an address on a verified domain.
 await client.broadcasts.test(data.id, { to: ['you@acme.com'] })
-
-await client.broadcasts.send(data.id) // now
-await client.broadcasts.send(data.id, { scheduledAt: '2026-06-01T09:00:00.000Z' }) // later
-await client.broadcasts.cancel(data.id) // if scheduled
-
-await client.broadcasts.get(broadcastId) // includes delivery stats
-await client.broadcasts.list()
-await client.broadcasts.update(broadcastId, { subject: 'Updated subject' })
-await client.broadcasts.delete(broadcastId)
 ```
 
-Broadcasts have their own `scheduled_at` — the per-email scheduling on `POST /emails` does
-not apply. It takes an ISO 8601 time at most 30 days ahead; a later one is a `400`.
+For immediate delivery use `await client.broadcasts.send(data.id)`. To schedule
+instead, compute a future UTC time up to 30 days ahead. Past times can send
+immediately.
+
+```ts
+const scheduledAt = new Date(Date.now() + 3_600_000).toISOString()
+await client.broadcasts.send(data.id, { scheduledAt })
+```
+
+Call `await client.broadcasts.cancel(data.id)` to cancel a scheduled broadcast.
+A sent broadcast cannot be cancelled.
 
 ### Sending to an audience requires a paid plan
 
@@ -159,16 +158,12 @@ That only covers transactional `POST /emails` and `/emails/batch`.
 
 Until an account has been reviewed, broadcasts and list-shaped API sends reach **500
 recipients** in total. An API send is list-shaped once the account reaches 500 different
-recipients within an hour, counted across `POST /emails` and `POST /emails/batch` together. Past that,
-the first 500 are delivered and the remainder is held: the broadcast moves to `held` and
-returns `BROADCAST_HELD`.
+recipients within an hour, counted across `POST /emails` and `POST /emails/batch` together.
 
-- Retrying does not clear it, and sending again does not restart it — a cleared broadcast
-  resumes from exactly where it stopped. (This is different from a _paused_ broadcast.)
-- The allowance is per account and one-time. Once reviewed, it's lifted for good.
-- Accounts sending from a domain registered in the last 30 days keep it until reviewed.
-- Ordinary transactional sending via `POST /emails` is unaffected; held API sends return
-  `LIST_SEND_HELD`.
+- A broadcast exceeding the remaining allowance moves to `held` and automatically
+  resumes after approval. Trying to send it again returns `BROADCAST_HELD`.
+- `LIST_SEND_HELD` rejects the entire API message or individual batch item before
+  queueing. Save those messages and resubmit after approval.
 
 The reason is shared outbound IP reputation: one purchased list degrades delivery for every
 sender on the platform, and a 500-address sample shows real bounce and complaint rates

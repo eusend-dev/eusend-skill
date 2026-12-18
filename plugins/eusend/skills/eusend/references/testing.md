@@ -13,7 +13,7 @@ endpoint can tell them apart from production traffic.
 
 ## Simulating failures
 
-The recipient's local part selects the outcome:
+The first address in `to` selects the simulated outcome by its local part.
 
 | Send to        | Simulates                                    |
 | -------------- | -------------------------------------------- |
@@ -21,8 +21,8 @@ The recipient's local part selects the outcome:
 | `complained@…` | A spam complaint — fires `email.complained`  |
 | anything else  | The normal delivered → opened → clicked path |
 
-That covers the two branches worth testing: the ones that suppress an address and change
-what your application should do next.
+These simulated events exercise webhook handlers without adding live suppressions
+or affecting the workspace's sending reputation.
 
 ## What test mode does not do
 
@@ -34,10 +34,9 @@ what your application should do next.
 - **Test keys cannot read real personal data.** Listing or fetching contacts, the
   suppression list and received mail returns `403 FORBIDDEN`, and a webhook's recent
   deliveries show only test-mode sends. Test sends ignore live suppressions. Live sends check them at acceptance and delivery.
-- Domain verification still applies. Sending from an unverified domain fails with
-  `DOMAIN_NOT_VERIFIED` on a test key just as it does on a live one.
-- A `sending_access` restriction, including a `domain_id` pin, behaves the same in test mode
-  as in production — so a scoped key behaves in CI exactly as it will in production.
+- Test sends skip sender verification, recipient domain checks and live quotas.
+  The default test cap is 10,000 emails per workspace per UTC day.
+- Access restrictions, including `sending_access` and a `domain_id` pin, still apply.
 
 ## Testing a webhook handler
 
