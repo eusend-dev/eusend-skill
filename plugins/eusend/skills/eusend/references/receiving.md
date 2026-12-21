@@ -3,6 +3,9 @@
 Every **paid** workspace receives mail at any address on its own host, `<slug>.eusend.app`.
 No DNS, no mailbox, no catch-all rules: `support@`, `replies+ticket-123@` and anything else at
 the host all arrive. Free workspaces are refused unless support has granted receiving access.
+A free workspace can try the flow from the dashboard: **Simulate incoming email** on the Inbound
+page stores a canned message (from `simulator@example.com`, subject starting `[Simulated]`) and
+fires `email.received`, up to 10 a day. There is no API for it; keys cannot trigger it.
 
 ```bash
 curl https://api.eusend.dev/inbound/address -H "Authorization: Bearer $EUSEND_API_KEY"
