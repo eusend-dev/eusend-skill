@@ -26,6 +26,22 @@ The URL must be publicly reachable. Private, loopback, and internal addresses ar
 at creation _and_ re-checked after DNS resolution before every delivery, so pointing a
 webhook at an internal host won't work even if DNS changes later.
 
+## Redelivering after an outage
+
+Once a broken endpoint is fixed, send it what it missed. Needs a live full-access key or the
+dashboard (test keys, sending-only keys and connected apps are refused), and an enabled endpoint.
+
+```ts
+await client.webhooks.redeliver(webhookId, deliveryId) // one failed or delivered delivery
+await client.webhooks.redeliverFailed(webhookId, { since: new Date(Date.now() - 86_400_000) })
+// → { queued, remaining }: 1,000 per call, oldest first; call again while remaining > 0
+```
+
+A redelivery is the same delivery again: same `webhook-id`, same payload (its `timestamp` is
+when the event happened), a fresh `webhook-timestamp`, the current secret and URL, one attempt.
+Event types the endpoint no longer subscribes to are refused or skipped. Events that happened
+while the endpoint was **disabled** were never queued, so there is nothing to redeliver.
+
 ## Events
 
 | Event              | Fires when                                                                                                                |
@@ -192,8 +208,8 @@ func handler(w http.ResponseWriter, r *http.Request) {
 process asynchronously. A handler that does slow work inline times out and gets retried,
 which is how one event becomes four.
 
-**Be idempotent.** Retries mean the same `webhook-id` can arrive more than once. Key your
-processing on it.
+**Be idempotent.** Retries and redeliveries mean the same `webhook-id` can arrive more than
+once. Key your processing on it.
 
 **Route on tags, not lookups.** Every event carries the send's tags, so one endpoint serves
 several kinds of mail without fetching the email first:
