@@ -153,9 +153,9 @@ opaque text for humans and logs.
 
 **Sending has ceilings beyond the API rate limit.** 100 requests / 10 seconds per
 organization, a daily recipient ceiling, and a monthly plan quota. On the Free plan the
-daily ceiling is a flat 100 recipients and never grows; a paid account starts at 2,000 in
-its first 24 hours and ramps over ~7 days. A brand-new account cannot send at full volume on
-day one — build the backoff in rather than discovering it at launch.
+daily ceiling is a flat 100 recipients and never grows; a paid account
+gets at least 25,000 from its first day. Handle `DAILY_LIMIT_EXCEEDED` with a retry after
+midnight UTC rather than discovering it at launch.
 
 **List sending is reviewed.** Until an account is reviewed, list-shaped sending reaches 500
 recipients. Held broadcasts resume on approval. A `LIST_SEND_HELD` API message or
