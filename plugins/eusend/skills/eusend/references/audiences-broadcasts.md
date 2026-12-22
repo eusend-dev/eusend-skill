@@ -154,20 +154,12 @@ send, and needs a LIVE key — "test" here means a dress rehearsal, not `eu_test
 **Broadcasts never continue past the plan quota**, whatever the metered-billing setting says.
 That only covers transactional `POST /emails` and `/emails/batch`.
 
-### The unreviewed-account allowance
+### Held broadcasts
 
-Until an account has been reviewed, broadcasts and list-shaped API sends reach **500
-recipients** in total. An API send is list-shaped once the account reaches 500 different
-recipients within an hour, counted across `POST /emails` and `POST /emails/batch` together.
-
-- A broadcast exceeding the remaining allowance moves to `held` and automatically
-  resumes after approval. Trying to send it again returns `BROADCAST_HELD`.
-- `LIST_SEND_HELD` rejects the entire API message or individual batch item before
-  queueing. Save those messages and resubmit after approval.
-
-The reason is shared outbound IP reputation: one purchased list degrades delivery for every
-sender on the platform, and a 500-address sample shows real bounce and complaint rates
-faster than a queue would. `support@eusend.dev` can clear it on a deadline.
+A broadcast moves to `held` when eusend needs to look at it first, for example because its
+sender name looks like a brand the account does not represent. Trying to send it again returns
+`403 BROADCAST_HELD`. Write to `support@eusend.dev`; once cleared it continues from where it
+stopped, so do not recreate it.
 
 ## Unsubscribes
 

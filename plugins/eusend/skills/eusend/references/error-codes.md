@@ -29,8 +29,7 @@ Reading the code: `error.name` (Node SDK), `e.code` (Python), `apiErr.Code` (Go)
 | `ACCOUNT_RESTRICTED`       | 403    | Account held pending review before its first send; not about anything it sent | Email support@eusend.dev. Never retry           |
 | `WORKSPACE_INACTIVE`       | 403    | This workspace has no active subscription                         | Choose a plan in Settings → Billing. Never retry           |
 | `SENDER_NOT_PERMITTED`     | 403    | `from` impersonates a brand the domain does not own, or is a sender identity this account has not used before | Change the display name, or ask support to add the sender. Only this message was refused |
-| `LIST_SEND_HELD`           | 403    | The API refused the message or batch item before queueing.        | Save it and resubmit after approval.                       |
-| `BROADCAST_HELD`           | 403    | Broadcast used its unreviewed allowance                           | Resumes from where it stopped once cleared. Do not re-send |
+| `BROADCAST_HELD`           | 403    | Waiting for a review                                              | Resumes from where it stopped once cleared. Do not re-send |
 | `SERVICE_PAUSED`           | 503    | Platform-wide pause                                               | Retry shortly                                              |
 | `ATTACHMENT_STORAGE_ERROR` | 503    | Attachment could not be stored; the send did not happen           | Retry                                                      |
 | `PAYLOAD_TOO_LARGE`        | 413    | Body over 16 MB                                                   | Shrink it. Base64 inflates files ~33%                      |
@@ -50,8 +49,8 @@ const RETRYABLE = new Set([
 const DEFERRABLE = new Set(['DAILY_LIMIT_EXCEEDED', 'MONTHLY_LIMIT_EXCEEDED'])
 ```
 
-Handle other codes individually. For `LIST_SEND_HELD`, resubmit refused
-messages after review. A held broadcast resumes automatically.
+Handle other codes individually. A held broadcast (`BROADCAST_HELD`) resumes on its own once
+it is cleared.
 
 Always pair a retry with an `Idempotency-Key`. A retry after a timeout — where the send may
 well have succeeded before the connection dropped — is exactly the case that double-sends
@@ -72,11 +71,6 @@ unavailable limiter can leave these headers absent.
 **`ALL_SUPPRESSED` is not a failure of your code.** Every recipient is on the suppression
 list because they hard-bounced, complained, or were added deliberately. Log it and move on.
 Do not page anyone, and do not un-suppress to "fix" it.
-
-**List review.** A `LIST_SEND_HELD` refusal queues nothing for that message or
-batch item. Save it and submit it again after approval. When retrying only failed
-items, use a new batch key. A broadcast held for review (`BROADCAST_HELD`)
-resumes automatically after approval.
 
 **`MONTHLY_LIMIT_EXCEEDED` can indicate the included quota or the metered
 ceiling.** Check the message. The overage charge is capped at the price difference

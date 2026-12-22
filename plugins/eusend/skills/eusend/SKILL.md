@@ -1,6 +1,6 @@
 ---
 name: eusend
-description: Integrate and operate eusend, the EU-native transactional email API. Use when sending email from application code, wiring an eusend SDK (@eusend_dev/sdk, the eusend PyPI package, or eusend-go), setting up a sending domain and its DKIM/SPF/DMARC records, verifying eusend webhook signatures, handling bounces and suppressions, relaying through the eusend SMTP bridge, receiving email into an app (inbound, the email.received webhook), or debugging an eusend error code such as DOMAIN_NOT_VERIFIED, ALL_SUPPRESSED, LIST_SEND_HELD, or MONTHLY_LIMIT_EXCEEDED. Also use when adding transactional email (password resets, receipts, notifications) to a project that already depends on eusend.
+description: Integrate and operate eusend, the EU-native transactional email API. Use when sending email from application code, wiring an eusend SDK (@eusend_dev/sdk, the eusend PyPI package, or eusend-go), setting up a sending domain and its DKIM/SPF/DMARC records, verifying eusend webhook signatures, handling bounces and suppressions, relaying through the eusend SMTP bridge, receiving email into an app (inbound, the email.received webhook), or debugging an eusend error code such as DOMAIN_NOT_VERIFIED, ALL_SUPPRESSED, DAILY_LIMIT_EXCEEDED, or MONTHLY_LIMIT_EXCEEDED. Also use when adding transactional email (password resets, receipts, notifications) to a project that already depends on eusend.
 license: MIT
 ---
 
@@ -156,13 +156,6 @@ organization, a daily recipient ceiling, and a monthly plan quota. On the Free p
 daily ceiling is a flat 100 recipients and never grows; a paid account
 gets at least 25,000 from its first day. Handle `DAILY_LIMIT_EXCEEDED` with a retry after
 midnight UTC rather than discovering it at launch.
-
-**List sending is reviewed.** Until an account is reviewed, list-shaped sending reaches 500
-recipients. Held broadcasts resume on approval. A `LIST_SEND_HELD` API message or
-batch item was never queued, so save it for resubmission after approval.
-"List-shaped" means 500+ different recipients within an hour, counted across
-`POST /emails` and `POST /emails/batch` together, so a loop of single sends counts the same
-as one large batch. Repeat mail to the same people does not add to the count.
 
 ## Errors: retry or don't
 
