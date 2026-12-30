@@ -11,7 +11,8 @@ await client.audiences.createContact(audience.id, {
   lastName: 'Smith',
   // Custom properties, usable as {{plan}} / {{company}} in a broadcast body. Values are
   // strings; keys are lowercase [a-z0-9_] starting with a letter, 20 per contact. The
-  // built-ins (email, name, first_name, last_name, full_name) are rejected as keys.
+  // built-ins (email, name, first_name, last_name, full_name, unsubscribe_url) are
+  // rejected as keys.
   properties: { plan: 'pro', company: 'Acme' },
 })
 
@@ -163,9 +164,15 @@ stopped, so do not recreate it.
 
 ## Unsubscribes
 
-Broadcasts carry a footer link to a hosted page at
+Broadcasts carry an unsubscribe link to a hosted page at
 `https://api.eusend.dev/unsubscribe/:token`. Confirming removes the contact from that
 audience. The contact record is kept; only the subscription status changes.
+
+eusend adds that link in an English footer. To word it yourself or write it in another
+language, link to `{{unsubscribe_url}}` in the broadcast HTML, for example
+`<a href="{{unsubscribe_url}}">Se désabonner</a>`. It replaces the footer. The footer stays
+if the placeholder is only plain text, or the link is empty or hidden. Broadcasts only: in
+`POST /emails` it is an ordinary variable.
 
 If the org has topics, that page also lists a checkbox per topic the contact can see —
 public ones, plus private ones they explicitly joined — so leaving one kind of mail no
