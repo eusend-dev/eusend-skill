@@ -174,6 +174,11 @@ language, link to `{{unsubscribe_url}}` in the broadcast HTML, for example
 if the placeholder is only plain text, or the link is empty or hidden. Broadcasts only: in
 `POST /emails` it is an ordinary variable.
 
+The page itself follows the recipient's browser: English, French, German, Spanish, Italian,
+Dutch or Norwegian, else English. To choose it, add `?lang=` (`en`, `fr`, `de`, `es`, `it`,
+`nl`, `no`) after the placeholder: `{{unsubscribe_url}}?lang=fr`. If the org wrote its own
+page text in the dashboard, that text is shown as written in every language.
+
 If the org has topics, that page also lists a checkbox per topic the contact can see —
 public ones, plus private ones they explicitly joined — so leaving one kind of mail no
 longer means leaving the list. A broadcast sent under a topic carries a **topic-scoped**
