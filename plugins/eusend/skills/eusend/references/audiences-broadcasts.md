@@ -175,9 +175,10 @@ if the placeholder is only plain text, or the link is empty or hidden. Broadcast
 `POST /emails` it is an ordinary variable.
 
 The page itself follows the recipient's browser: English, French, German, Spanish, Italian,
-Dutch or Norwegian, else English. To choose it, add `?lang=` (`en`, `fr`, `de`, `es`, `it`,
-`nl`, `no`) after the placeholder: `{{unsubscribe_url}}?lang=fr`. If the org wrote its own
-page text in the dashboard, that text is shown as written in every language.
+Dutch, Norwegian, Swedish, Danish or Finnish, else English. To choose it, add `?lang=` (`en`,
+`fr`, `de`, `es`, `it`, `nl`, `no`, `sv`, `da`, `fi`) after the placeholder:
+`{{unsubscribe_url}}?lang=fr`. If the org wrote its own page text in the dashboard, that text is
+shown as written in every language.
 
 If the org has topics, that page also lists a checkbox per topic the contact can see —
 public ones, plus private ones they explicitly joined — so leaving one kind of mail no
